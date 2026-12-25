@@ -1,2 +1,4 @@
 /target/
 EasyConverterSettings.json
+assets/ffmpeg.exe.gz
+assets/ffprobe.exe.gz

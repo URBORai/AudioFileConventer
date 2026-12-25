@@ -66,7 +66,52 @@ pub fn get_ffmpeg_paths() -> (PathBuf, PathBuf) {
         return (cwd_ff, cwd_fp);
     }
 
+    #[cfg(all(windows, feature = "embed-ffmpeg"))]
+    if let Some(paths) = ensure_embedded_ffmpeg() {
+        return paths;
+    }
+
     (cwd_ff, cwd_fp)
+}
+
+#[cfg(all(windows, feature = "embed-ffmpeg"))]
+fn ensure_embedded_ffmpeg() -> Option<(PathBuf, PathBuf)> {
+    const FFMPEG_GZ: &[u8] = include_bytes!("../assets/ffmpeg.exe.gz");
+    const FFPROBE_GZ: &[u8] = include_bytes!("../assets/ffprobe.exe.gz");
+
+    let base_dir = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("EasyAudioConverter")
+        .join("bin");
+
+    if std::fs::create_dir_all(&base_dir).is_err() {
+        return None;
+    }
+
+    let ff_path = base_dir.join("ffmpeg.exe");
+    let fp_path = base_dir.join("ffprobe.exe");
+
+    if !ff_path.exists() && decompress_gz(FFMPEG_GZ, &ff_path).is_err() {
+        return None;
+    }
+    if !fp_path.exists() && decompress_gz(FFPROBE_GZ, &fp_path).is_err() {
+        return None;
+    }
+
+    Some((ff_path, fp_path))
+}
+
+#[cfg(all(windows, feature = "embed-ffmpeg"))]
+fn decompress_gz(gz_bytes: &[u8], dst: &Path) -> std::io::Result<()> {
+    use flate2::read::GzDecoder;
+    let tmp = dst.with_extension("exe.tmp");
+    let mut decoder = GzDecoder::new(gz_bytes);
+    let mut out = File::create(&tmp)?;
+    std::io::copy(&mut decoder, &mut out)?;
+    drop(out);
+    std::fs::rename(&tmp, dst)?;
+    Ok(())
 }
 
 pub fn ffmpeg_exists(ffmpeg: &Path, ffprobe: &Path) -> bool {
