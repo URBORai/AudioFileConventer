@@ -356,7 +356,7 @@ impl ConverterApp {
     }
 
     fn adjust_font(&mut self, ctx: &egui::Context, delta: f32) {
-        let new_size = (self.settings.font_size + delta).clamp(10.0, 30.0);
+        let new_size = (self.settings.font_size + delta).clamp(10.0, 22.0);
         if (new_size - self.settings.font_size).abs() > f32::EPSILON {
             self.settings.font_size = new_size;
             apply_font_size(ctx, new_size);
@@ -408,8 +408,8 @@ impl eframe::App for ConverterApp {
         // Top bar
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label("字體大小:");
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("字體大小 ({} pt):", self.settings.font_size as i32));
                 if ui.button("放大").clicked() {
                     self.adjust_font(ctx, 2.0);
                 }
@@ -451,6 +451,9 @@ impl eframe::App for ConverterApp {
 
         // Main center area
         egui::CentralPanel::default().show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
             ui.columns(2, |cols| {
                 // Left column: 3 steps
                 cols[0].group(|ui| {
@@ -481,14 +484,16 @@ impl eframe::App for ConverterApp {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         let mut out_display = self.settings.out_dir.clone();
-                        ui.add_enabled(
-                            false,
-                            egui::TextEdit::singleline(&mut out_display)
-                                .desired_width(ui.available_width() - 80.0),
-                        );
-                        if ui.button("瀏覽...").clicked() {
-                            self.select_out_dir();
-                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("瀏覽...").clicked() {
+                                self.select_out_dir();
+                            }
+                            let w = ui.available_width().max(80.0);
+                            ui.add_enabled(
+                                false,
+                                egui::TextEdit::singleline(&mut out_display).desired_width(w),
+                            );
+                        });
                     });
                     ui.small("（轉檔後會自動在此建立「轉檔完成_日期時間」資料夾，絕不覆蓋原檔）");
                 });
@@ -579,6 +584,7 @@ impl eframe::App for ConverterApp {
                     ui.small("（若有部分檔案失敗，可點擊此鍵只重試失敗的項目）");
                 });
             });
+                });
         });
 
         self.render_modals(ctx);
