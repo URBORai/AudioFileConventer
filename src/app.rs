@@ -415,7 +415,7 @@ impl eframe::App for ConverterApp {
                     self.adjust_font(ctx, -2.0);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("⚙ 設定").clicked() {
+                    if ui.button("設定").clicked() {
                         self.temp_workers = self.settings.max_workers;
                         self.show_settings = true;
                     }
@@ -578,37 +578,61 @@ impl ConverterApp {
             egui::Window::new("效能設定")
                 .collapsible(false)
                 .resizable(false)
+                .min_width(440.0)
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
                 .show(ctx, |ui| {
                     ui.label("選擇運作模式或手動調整核心數：");
                     ui.add_space(8.0);
-                    ui.horizontal(|ui| {
+                    ui.columns(4, |cols| {
                         let p25 = ((max_c as f64) * 0.25).floor().max(1.0) as usize;
                         let p50 = ((max_c as f64) * 0.50).floor().max(1.0) as usize;
                         let p75 = ((max_c as f64) * 0.75).floor().max(1.0) as usize;
-                        if ui.button("安靜 (25%)").clicked() {
+                        if cols[0]
+                            .add_sized([cols[0].available_width(), 32.0], egui::Button::new("安靜 (25%)"))
+                            .clicked()
+                        {
                             self.temp_workers = p25;
                         }
-                        if ui.button("平衡 (50%)").clicked() {
+                        if cols[1]
+                            .add_sized([cols[1].available_width(), 32.0], egui::Button::new("平衡 (50%)"))
+                            .clicked()
+                        {
                             self.temp_workers = p50;
                         }
-                        if ui.button("效能 (75%)").clicked() {
+                        if cols[2]
+                            .add_sized([cols[2].available_width(), 32.0], egui::Button::new("效能 (75%)"))
+                            .clicked()
+                        {
                             self.temp_workers = p75;
                         }
-                        if ui.button("滿速 (100%)").clicked() {
+                        if cols[3]
+                            .add_sized([cols[3].available_width(), 32.0], egui::Button::new("滿速 (100%)"))
+                            .clicked()
+                        {
                             self.temp_workers = max_c;
                         }
                     });
-                    ui.add_space(8.0);
-                    ui.add(egui::Slider::new(&mut self.temp_workers, 1..=max_c).text("核心"));
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    ui.scope(|ui| {
+                        let slider_w = (ui.available_width() - 95.0).max(200.0);
+                        ui.style_mut().spacing.slider_width = slider_w;
+                        ui.add(
+                            egui::Slider::new(&mut self.temp_workers, 1..=max_c)
+                                .text("核心"),
+                        );
+                    });
+                    ui.add_space(6.0);
+                    ui.vertical_centered(|ui| {
+                        ui.strong(format!("目前設定：{} 核心", self.temp_workers));
+                    });
+                    ui.add_space(12.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("取消").clicked() {
+                            self.show_settings = false;
+                        }
                         if ui.button("儲存設定").clicked() {
                             self.settings.max_workers = self.temp_workers;
                             self.settings.save();
-                            self.show_settings = false;
-                        }
-                        if ui.button("取消").clicked() {
                             self.show_settings = false;
                         }
                     });
