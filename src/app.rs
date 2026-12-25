@@ -56,19 +56,19 @@ impl ConverterApp {
         visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(240, 242, 245);
         visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(240, 242, 245);
         visuals.widgets.inactive.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(160, 170, 180));
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(160, 170, 180));
         visuals.widgets.inactive.fg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(20, 20, 20));
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(20, 20, 20));
         visuals.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(220, 232, 248);
         visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(220, 232, 248);
         visuals.widgets.hovered.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(80, 130, 200));
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(80, 130, 200));
         visuals.widgets.hovered.fg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(10, 10, 10));
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(10, 10, 10));
         visuals.widgets.active.weak_bg_fill = egui::Color32::from_rgb(195, 215, 240);
         visuals.widgets.active.bg_fill = egui::Color32::from_rgb(195, 215, 240);
         visuals.widgets.active.fg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(10, 10, 10));
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(10, 10, 10));
         cc.egui_ctx.set_visuals_of(egui::Theme::Light, visuals.clone());
         cc.egui_ctx.set_visuals(visuals);
 
@@ -521,27 +521,22 @@ impl eframe::App for ConverterApp {
                 });
 
                 // Right column: execution zone
-                let right_min_h = cols[1].available_height() - 10.0;
                 cols[1].group(|ui| {
-                    ui.set_min_height(right_min_h);
                     ui.strong("執行區");
                     ui.add_space(12.0);
 
-                    ui.centered_and_justified(|ui| {
+                    ui.vertical_centered(|ui| {
                         ui.colored_label(egui::Color32::from_rgb(0, 70, 200), &self.status_text);
                     });
                     ui.add_space(8.0);
                     ui.add(egui::ProgressBar::new(self.progress).show_percentage());
-                    ui.add_space(20.0);
+                    ui.add_space(16.0);
 
                     let w = ui.available_width();
-                    if ui
-                        .add_enabled(
-                            !self.is_converting,
-                            egui::Button::new("開始轉檔").min_size(egui::vec2(w, 52.0)),
-                        )
-                        .clicked()
-                    {
+                    let start_btn = egui::Button::new("▶ 開始轉檔")
+                        .fill(egui::Color32::from_rgb(212, 237, 218))
+                        .min_size(egui::vec2(w, 52.0));
+                    if ui.add_enabled(!self.is_converting, start_btn).clicked() {
                         self.start_conversion();
                     }
                     ui.add_space(8.0);
