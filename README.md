@@ -1,55 +1,48 @@
-# 影音轉檔神器 (EasyAudioConverter)
+# 長輩專用影音轉檔神器 (EasyAudioConverter - Rust 重寫版)
 
-這是一個基於 Python 與 Tkinter 開發的圖形化影音轉檔工具，底層採用強大的 FFmpeg 作為轉檔核心。專為需要大量處理影音檔案的使用者設計，具備極度防呆的直覺操作介面。
+這是一個使用 **Rust (`eframe` / `egui` + `windows-sys`)** 重新打造的圖形化影音轉檔工具，底層採用 FFmpeg 作為轉檔核心。專為需要大量處理影音檔案的使用者設計，具備極度防呆的直覺操作介面與內建指引。
 
-## ✨ 主要功能特點
+## ✨ 主要功能特色
 
-1. **拖曳加入 (Drag & Drop)**
-   - 支援將檔案或整個資料夾直接拖曳進程式，會自動找出支援的影音檔案。
-2. **多執行緒效能控制 (Thread Scaling)**
-   - 內建 4 種運作模式設定（安靜、平衡、效能、滿速），可依需求調整佔用的 CPU 核心數。
-3. **自動更名與防覆寫 (Auto Rename)**
-   - 輸出若遇到同名檔案，會自動加上序號 (如 `video (1).mp3`)，絕不覆寫現有檔案。
-4. **一鍵中斷與異常防護 (Instant Cancel & I/O Protection)**
-   - 支援中途立即取消，並可安全結束所有 FFmpeg 程序。
-   - 具備儲存裝置斷線防呆機制，隨身碟若不慎拔除會暫停並等待插回。
-5. **多種轉檔格式支援**
-   - 支援轉換為 MP3 (最通用)、WAV (無損)、AAC、M4A、FLAC、OGG、WMA 等常見音訊格式。
-   - 具備「自動增強音量 (Volume Normalization)」選項，自動將太小聲的檔案調整至標準響度。
-6. **友善介面設計**
-   - 直覺的操作流程、檔案大小預估、詳細的執行紀錄 (Log) 顯示。
-   - 支援字體大小縮放，照顧不同視力需求的使用者。
-   - 轉檔失敗時，會自動在桌面產生詳細的錯誤報告清單。
+1. **開箱即用（已內建 FFmpeg）**
+   - `EasyAudioConverter.exe` 已內建壓縮後的 `ffmpeg.exe` 與 `ffprobe.exe`，首次啟動時會自動解壓至 `%LOCALAPPDATA%\EasyAudioConverter\bin\`，下載單一執行檔即可直接使用。
+2. **拖曳加入與多選 (Drag & Drop)**
+   - 支援將檔案或整個資料夾直接拖曳進視窗，自動遞迴掃描支援格式（`.mp3`, `.m4a`, `.aac`, `.caf`, `.wav`, `.flac`, `.wma`, `.ogg`, `.mp4`, `.mov`, `.mkv`, `.avi`）。
+3. **多執行緒效能控制**
+   - 內建 4 種模式預設（安靜 25%、平衡 50%、效能 75%、滿速 100%）與核心數滑桿，可依電腦效能自由調整。
+4. **自動更名與防覆寫**
+   - 會在目標資料夾建立 `轉檔完成_YYYYMMDD_HHMMSS` 子目錄，遇到同名檔案自動加上編號（如 `video (1).mp3`），絕不覆寫原檔，並保留原始檔案時間戳記。
+5. **異常防護與一鍵重試**
+   - 支援中途安全停止、隨身碟／外接硬碟斷線自動暫停等待插回、轉檔前二次確認清單，以及失敗時自動於桌面產生失敗報告清單。
+6. **友善操作介面**
+   - 內建「使用教學」導覽視窗與各項功能白話註解。
+   - 支援字體大小縮放（`10 ~ 22 pt`）、**深色／淺色主題切換**、**彩虹漸層進度條**，並透過 `EasyConverterSettings.json` 自動記住個人偏好設定。
+   - 轉檔完成自動發出 Windows Toast 系統通知。
 
 ## 🚀 如何使用
 
-### 執行檔 (Windows 使用者)
-進入 `dist` 資料夾，點擊 `影音轉檔神器.exe` 即可使用。
-(程式已將 `ffmpeg.exe` 及 `ffprobe.exe` 內建打包於其中，不需額外安裝)
+### Windows 使用者
+前往 [Releases](https://github.com/URBORai/AudioFileConventer/releases/tag/v1.0.0-rs) 下載 `EasyAudioConverter.exe`，雙擊即可執行。
 
-### 從原始碼執行
-1. 請確認已安裝 Python 3.12 或以上版本。
-2. 安裝必要套件 (包含支援拖曳功能的 TkinterDnD2)：
-   ```bash
-   pip install tkinterdnd2
-   ```
-3. 請確保 `ffmpeg.exe` 和 `ffprobe.exe` 放置於專案根目錄。
-4. 執行程式：
-   ```bash
-   python EasyAudioConverter.py
-   ```
-
-## 🛠️ 自行打包 (PyInstaller)
-若您修改了原始碼並想重新打包成 `.exe`，請在專案根目錄執行以下指令：
+## 🛠️ 從原始碼編譯 (Linux 交叉編譯 Windows `.exe`)
 
 ```bash
-python build.py
+# 1. 安裝 Windows MSVC target 與 cargo-xwin
+rustup target add x86_64-pc-windows-msvc
+cargo install cargo-xwin
+
+# 2. 若需內嵌 FFmpeg，請先將 ffmpeg.exe.gz 與 ffprobe.exe.gz 放入 assets/
+cargo xwin build --release --features embed-ffmpeg --target x86_64-pc-windows-msvc
+
+# 若不內嵌 FFmpeg（使用同目錄外部 ffmpeg.exe / ffprobe.exe）
+cargo xwin build --release --target x86_64-pc-windows-msvc
 ```
-這會使用預設設定自動呼叫 PyInstaller 進行打包，打包完成的執行檔將位於 `dist` 目錄中。
 
 ## 📁 專案架構
-- `EasyAudioConverter.py`：主程式碼，包含 UI、FFmpeg 呼叫邏輯與多執行緒控制。
-- `ffmpeg.exe` / `ffprobe.exe`：影音轉檔核心工具。
-- `Gemini_Generated_Image_ja8ntsja8ntsja8n.ico`：應用程式圖示。
-- `build.py`：自動化打包腳本。
-- `dist/`：打包後的 `.exe` 發布資料夾。
+- `src/main.rs`：程式進入點、視窗設定、內嵌圖示與單一實例 Mutex 保護
+- `src/app.rs`：`egui` 圖形介面、導覽視窗、深淺色主題與彩虹進度條
+- `src/engine.rs`：多執行緒 FFmpeg 轉檔引擎與 I/O 暫停控制
+- `src/win_utils.rs`：Windows API 封裝（防休眠、磁碟空間檢查、時間戳記保留、Toast 通知）
+- `src/file_utils.rs`：檔名安全處理、內嵌 FFmpeg 解壓與跨磁碟搬移
+- `src/settings.rs`：`EasyConverterSettings.json` 設定讀寫
+- `build.rs` / `assets/`：Windows PE 圖示資源編譯設定
