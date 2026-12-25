@@ -34,6 +34,7 @@ pub struct ConverterApp {
 
     // Modals
     show_settings: bool,
+    show_guide: bool,
     temp_workers: usize,
 
     show_confirm: bool,
@@ -96,6 +97,7 @@ impl ConverterApp {
             ctrl: Arc::new(PauseController::new()),
             rx: None,
             show_settings: false,
+            show_guide: false,
             temp_workers,
             show_confirm: false,
             selected_confirm_ids: HashSet::new(),
@@ -419,6 +421,9 @@ impl eframe::App for ConverterApp {
                         self.temp_workers = self.settings.max_workers;
                         self.show_settings = true;
                     }
+                    if ui.button("使用教學").clicked() {
+                        self.show_guide = true;
+                    }
                 });
             });
             ui.add_space(6.0);
@@ -473,7 +478,7 @@ impl eframe::App for ConverterApp {
                 cols[0].add_space(8.0);
                 cols[0].group(|ui| {
                     ui.strong("第二步：儲存位置");
-                    ui.add_space(6.0);
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         let mut out_display = self.settings.out_dir.clone();
                         ui.add_enabled(
@@ -485,15 +490,22 @@ impl eframe::App for ConverterApp {
                             self.select_out_dir();
                         }
                     });
+                    ui.small("（轉檔後會自動在此建立「轉檔完成_日期時間」資料夾，絕不覆蓋原檔）");
                 });
 
                 cols[0].add_space(8.0);
                 cols[0].group(|ui| {
                     ui.strong("第三步：格式設定");
-                    ui.add_space(6.0);
-                    ui.radio_value(&mut self.settings.format, ".mp3".to_string(), "轉成 MP3 (最通用)");
-                    ui.radio_value(&mut self.settings.format, ".wav".to_string(), "轉成 WAV (無損音質)");
-                    ui.horizontal(|ui| {
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.radio_value(&mut self.settings.format, ".mp3".to_string(), "轉成 MP3 (最通用)");
+                        ui.small("（適合手機、車用音響、Line 分享）");
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.radio_value(&mut self.settings.format, ".wav".to_string(), "轉成 WAV (無損音質)");
+                        ui.small("（音質最佳但檔案較大）");
+                    });
+                    ui.horizontal_wrapped(|ui| {
                         ui.radio_value(
                             &mut self.settings.format,
                             "advanced".to_string(),
@@ -512,44 +524,48 @@ impl eframe::App for ConverterApp {
                                     }
                                 });
                         });
+                        ui.small("（進階：aac / m4a / flac / ogg / wma）");
                     });
-                    ui.add_space(6.0);
+                    ui.add_space(4.0);
                     let mut auto_vol = self.settings.auto_vol != 0;
                     if ui.checkbox(&mut auto_vol, "自動增強音量").changed() {
                         self.settings.auto_vol = if auto_vol { 1 } else { 0 };
                     }
+                    ui.small("（自動把太小聲或大小不一的錄音調整至舒適一致的音量）");
                 });
 
                 // Right column: execution zone
                 cols[1].group(|ui| {
                     ui.strong("執行區");
-                    ui.add_space(12.0);
+                    ui.add_space(8.0);
 
                     ui.vertical_centered(|ui| {
                         ui.colored_label(egui::Color32::from_rgb(0, 70, 200), &self.status_text);
                     });
-                    ui.add_space(8.0);
+                    ui.add_space(6.0);
                     ui.add(egui::ProgressBar::new(self.progress).show_percentage());
-                    ui.add_space(16.0);
+                    ui.add_space(12.0);
 
                     let w = ui.available_width();
-                    let start_btn = egui::Button::new("▶ 開始轉檔")
+                    let start_btn = egui::Button::new("開始轉檔")
                         .fill(egui::Color32::from_rgb(212, 237, 218))
-                        .min_size(egui::vec2(w, 52.0));
+                        .min_size(egui::vec2(w, 48.0));
                     if ui.add_enabled(!self.is_converting, start_btn).clicked() {
                         self.start_conversion();
                     }
-                    ui.add_space(8.0);
+                    ui.small("（點擊後會先跳出清單讓您再次確認，確定後才開始）");
+                    ui.add_space(6.0);
                     if ui
                         .add_enabled(
                             self.is_converting,
-                            egui::Button::new("停止轉檔").min_size(egui::vec2(w, 44.0)),
+                            egui::Button::new("停止轉檔").min_size(egui::vec2(w, 40.0)),
                         )
                         .clicked()
                     {
                         self.show_stop_confirm = true;
                     }
-                    ui.add_space(8.0);
+                    ui.small("（轉檔中途可隨時安全取消，不會損壞原始檔案）");
+                    ui.add_space(6.0);
                     let has_failed = !self.is_converting && !self.failed_list.is_empty();
                     if ui
                         .add_enabled(
@@ -560,6 +576,7 @@ impl eframe::App for ConverterApp {
                     {
                         self.retry_failed();
                     }
+                    ui.small("（若有部分檔案失敗，可點擊此鍵只重試失敗的項目）");
                 });
             });
         });
@@ -570,6 +587,37 @@ impl eframe::App for ConverterApp {
 
 impl ConverterApp {
     fn render_modals(&mut self, ctx: &egui::Context) {
+        // Guide modal
+        if self.show_guide {
+            egui::Window::new("使用教學（操作導覽）")
+                .collapsible(false)
+                .resizable(false)
+                .min_width(540.0)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .show(ctx, |ui| {
+                    ui.strong("只要 4 個步驟即可完成轉檔：");
+                    ui.add_space(8.0);
+                    ui.label("1. 第一步【選擇檔案】：點「加入影音檔案」或「加入整個資料夾」，也可以直接把檔案/資料夾拖曳到視窗內。");
+                    ui.label("   （支援 mp3、m4a、aac、wav、flac、ogg、wma、mp4、mov、mkv、avi）");
+                    ui.add_space(6.0);
+                    ui.label("2. 第二步【儲存位置】：點「瀏覽...」選擇轉檔後要存放的資料夾。");
+                    ui.label("   （程式會自動建立「轉檔完成_日期時間」子資料夾，遇到同名檔案會自動加編號，絕不覆蓋原檔）");
+                    ui.add_space(6.0);
+                    ui.label("3. 第三步【格式設定】：一般建議選「MP3 (最通用)」，若檔案太小聲可勾選「自動增強音量」。");
+                    ui.add_space(6.0);
+                    ui.label("4. 第四步【開始轉檔】：按下右側「開始轉檔」，在確認清單核對無誤後點「確認轉檔」即可。");
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.small("貼心提醒：若轉檔到隨身碟時不慎拔除，程式會自動暫停等待您插回；字體太小可按左上角「放大」，電腦若覺得卡頓可點右上角「設定」調降核心數。");
+                    ui.add_space(10.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("我知道了").clicked() {
+                            self.show_guide = false;
+                        }
+                    });
+                });
+        }
+
         // Settings modal
         if self.show_settings {
             let max_c = std::thread::available_parallelism()
