@@ -34,6 +34,7 @@ pub struct ConverterApp {
 
     // Modals
     show_settings: bool,
+    show_guide: bool,
     temp_workers: usize,
 
     show_confirm: bool,
@@ -48,31 +49,8 @@ pub struct ConverterApp {
 impl ConverterApp {
     pub fn new(cc: &eframe::CreationContext<'_>, singleton: SingletonGuard) -> Self {
         setup_cjk_fonts(&cc.egui_ctx);
-        cc.egui_ctx
-            .options_mut(|o| o.theme_preference = egui::ThemePreference::Light);
-        cc.egui_ctx.set_theme(egui::Theme::Light);
-
-        let mut visuals = egui::Visuals::light();
-        visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(240, 242, 245);
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(240, 242, 245);
-        visuals.widgets.inactive.bg_stroke =
-            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(160, 170, 180));
-        visuals.widgets.inactive.fg_stroke =
-            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(20, 20, 20));
-        visuals.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(220, 232, 248);
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(220, 232, 248);
-        visuals.widgets.hovered.bg_stroke =
-            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(80, 130, 200));
-        visuals.widgets.hovered.fg_stroke =
-            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(10, 10, 10));
-        visuals.widgets.active.weak_bg_fill = egui::Color32::from_rgb(195, 215, 240);
-        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(195, 215, 240);
-        visuals.widgets.active.fg_stroke =
-            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(10, 10, 10));
-        cc.egui_ctx.set_visuals_of(egui::Theme::Light, visuals.clone());
-        cc.egui_ctx.set_visuals(visuals);
-
         let settings = AppSettings::load();
+        apply_theme(&cc.egui_ctx, settings.dark_mode);
         apply_font_size(&cc.egui_ctx, settings.font_size);
 
         let (ffmpeg_path, ffprobe_path) = get_ffmpeg_paths();
@@ -96,6 +74,7 @@ impl ConverterApp {
             ctrl: Arc::new(PauseController::new()),
             rx: None,
             show_settings: false,
+            show_guide: false,
             temp_workers,
             show_confirm: false,
             selected_confirm_ids: HashSet::new(),
@@ -354,7 +333,7 @@ impl ConverterApp {
     }
 
     fn adjust_font(&mut self, ctx: &egui::Context, delta: f32) {
-        let new_size = (self.settings.font_size + delta).clamp(10.0, 30.0);
+        let new_size = (self.settings.font_size + delta).clamp(10.0, 22.0);
         if (new_size - self.settings.font_size).abs() > f32::EPSILON {
             self.settings.font_size = new_size;
             apply_font_size(ctx, new_size);
@@ -406,8 +385,8 @@ impl eframe::App for ConverterApp {
         // Top bar
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label("字體大小:");
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("字體大小 ({} pt):", self.settings.font_size as i32));
                 if ui.button("放大").clicked() {
                     self.adjust_font(ctx, 2.0);
                 }
@@ -418,6 +397,19 @@ impl eframe::App for ConverterApp {
                     if ui.button("設定").clicked() {
                         self.temp_workers = self.settings.max_workers;
                         self.show_settings = true;
+                    }
+                    if ui.button("使用教學").clicked() {
+                        self.show_guide = true;
+                    }
+                    let theme_lbl = if self.settings.dark_mode {
+                        "淺色模式"
+                    } else {
+                        "深色模式"
+                    };
+                    if ui.button(theme_lbl).clicked() {
+                        self.settings.dark_mode = !self.settings.dark_mode;
+                        apply_theme(ctx, self.settings.dark_mode);
+                        self.settings.save();
                     }
                 });
             });
@@ -446,6 +438,9 @@ impl eframe::App for ConverterApp {
 
         // Main center area
         egui::CentralPanel::default().show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
             ui.columns(2, |cols| {
                 // Left column: 3 steps
                 cols[0].group(|ui| {
@@ -473,27 +468,36 @@ impl eframe::App for ConverterApp {
                 cols[0].add_space(8.0);
                 cols[0].group(|ui| {
                     ui.strong("第二步：儲存位置");
-                    ui.add_space(6.0);
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         let mut out_display = self.settings.out_dir.clone();
-                        ui.add_enabled(
-                            false,
-                            egui::TextEdit::singleline(&mut out_display)
-                                .desired_width(ui.available_width() - 80.0),
-                        );
-                        if ui.button("瀏覽...").clicked() {
-                            self.select_out_dir();
-                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("瀏覽...").clicked() {
+                                self.select_out_dir();
+                            }
+                            let w = ui.available_width().max(80.0);
+                            ui.add_enabled(
+                                false,
+                                egui::TextEdit::singleline(&mut out_display).desired_width(w),
+                            );
+                        });
                     });
+                    ui.small("（轉檔後會自動在此建立「轉檔完成_日期時間」資料夾，絕不覆蓋原檔）");
                 });
 
                 cols[0].add_space(8.0);
                 cols[0].group(|ui| {
                     ui.strong("第三步：格式設定");
-                    ui.add_space(6.0);
-                    ui.radio_value(&mut self.settings.format, ".mp3".to_string(), "轉成 MP3 (最通用)");
-                    ui.radio_value(&mut self.settings.format, ".wav".to_string(), "轉成 WAV (無損音質)");
-                    ui.horizontal(|ui| {
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.radio_value(&mut self.settings.format, ".mp3".to_string(), "轉成 MP3 (最通用)");
+                        ui.small("（適合手機、車用音響、Line 分享）");
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.radio_value(&mut self.settings.format, ".wav".to_string(), "轉成 WAV (無損音質)");
+                        ui.small("（音質最佳但檔案較大）");
+                    });
+                    ui.horizontal_wrapped(|ui| {
                         ui.radio_value(
                             &mut self.settings.format,
                             "advanced".to_string(),
@@ -512,44 +516,58 @@ impl eframe::App for ConverterApp {
                                     }
                                 });
                         });
+                        ui.small("（進階：aac / m4a / flac / ogg / wma）");
                     });
-                    ui.add_space(6.0);
+                    ui.add_space(4.0);
                     let mut auto_vol = self.settings.auto_vol != 0;
                     if ui.checkbox(&mut auto_vol, "自動增強音量").changed() {
                         self.settings.auto_vol = if auto_vol { 1 } else { 0 };
                     }
+                    ui.small("（自動把太小聲或大小不一的錄音調整至舒適一致的音量）");
                 });
 
                 // Right column: execution zone
                 cols[1].group(|ui| {
                     ui.strong("執行區");
-                    ui.add_space(12.0);
+                    ui.add_space(8.0);
 
                     ui.vertical_centered(|ui| {
-                        ui.colored_label(egui::Color32::from_rgb(0, 70, 200), &self.status_text);
+                        let status_color = if self.settings.dark_mode {
+                            egui::Color32::from_rgb(100, 181, 246)
+                        } else {
+                            egui::Color32::from_rgb(0, 70, 200)
+                        };
+                        ui.colored_label(status_color, &self.status_text);
                     });
-                    ui.add_space(8.0);
-                    ui.add(egui::ProgressBar::new(self.progress).show_percentage());
-                    ui.add_space(16.0);
+                    ui.add_space(6.0);
+                    draw_rainbow_progress(ui, self.progress, self.settings.dark_mode);
+                    ui.add_space(12.0);
 
                     let w = ui.available_width();
-                    let start_btn = egui::Button::new("▶ 開始轉檔")
-                        .fill(egui::Color32::from_rgb(212, 237, 218))
-                        .min_size(egui::vec2(w, 52.0));
+                    let start_fill = if self.settings.dark_mode {
+                        egui::Color32::from_rgb(40, 110, 60)
+                    } else {
+                        egui::Color32::from_rgb(212, 237, 218)
+                    };
+                    let start_btn = egui::Button::new("開始轉檔")
+                        .fill(start_fill)
+                        .min_size(egui::vec2(w, 48.0));
                     if ui.add_enabled(!self.is_converting, start_btn).clicked() {
                         self.start_conversion();
                     }
-                    ui.add_space(8.0);
+                    ui.small("（點擊後會先跳出清單讓您再次確認，確定後才開始）");
+                    ui.add_space(6.0);
                     if ui
                         .add_enabled(
                             self.is_converting,
-                            egui::Button::new("停止轉檔").min_size(egui::vec2(w, 44.0)),
+                            egui::Button::new("停止轉檔").min_size(egui::vec2(w, 40.0)),
                         )
                         .clicked()
                     {
                         self.show_stop_confirm = true;
                     }
-                    ui.add_space(8.0);
+                    ui.small("（轉檔中途可隨時安全取消，不會損壞原始檔案）");
+                    ui.add_space(6.0);
                     let has_failed = !self.is_converting && !self.failed_list.is_empty();
                     if ui
                         .add_enabled(
@@ -560,8 +578,10 @@ impl eframe::App for ConverterApp {
                     {
                         self.retry_failed();
                     }
+                    ui.small("（若有部分檔案失敗，可點擊此鍵只重試失敗的項目）");
                 });
             });
+                });
         });
 
         self.render_modals(ctx);
@@ -570,6 +590,37 @@ impl eframe::App for ConverterApp {
 
 impl ConverterApp {
     fn render_modals(&mut self, ctx: &egui::Context) {
+        // Guide modal
+        if self.show_guide {
+            egui::Window::new("使用教學（操作導覽）")
+                .collapsible(false)
+                .resizable(false)
+                .min_width(540.0)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .show(ctx, |ui| {
+                    ui.strong("只要 4 個步驟即可完成轉檔：");
+                    ui.add_space(8.0);
+                    ui.label("1. 第一步【選擇檔案】：點「加入影音檔案」或「加入整個資料夾」，也可以直接把檔案/資料夾拖曳到視窗內。");
+                    ui.label("   （支援 mp3、m4a、aac、wav、flac、ogg、wma、mp4、mov、mkv、avi）");
+                    ui.add_space(6.0);
+                    ui.label("2. 第二步【儲存位置】：點「瀏覽...」選擇轉檔後要存放的資料夾。");
+                    ui.label("   （程式會自動建立「轉檔完成_日期時間」子資料夾，遇到同名檔案會自動加編號，絕不覆蓋原檔）");
+                    ui.add_space(6.0);
+                    ui.label("3. 第三步【格式設定】：一般建議選「MP3 (最通用)」，若檔案太小聲可勾選「自動增強音量」。");
+                    ui.add_space(6.0);
+                    ui.label("4. 第四步【開始轉檔】：按下右側「開始轉檔」，在確認清單核對無誤後點「確認轉檔」即可。");
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.small("貼心提醒：若轉檔到隨身碟時不慎拔除，程式會自動暫停等待您插回；字體太小可按左上角「放大」，電腦若覺得卡頓可點右上角「設定」調降核心數。");
+                    ui.add_space(10.0);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("我知道了").clicked() {
+                            self.show_guide = false;
+                        }
+                    });
+                });
+        }
+
         // Settings modal
         if self.show_settings {
             let max_c = std::thread::available_parallelism()
@@ -775,6 +826,116 @@ impl ConverterApp {
                 });
         }
     }
+}
+
+fn apply_theme(ctx: &egui::Context, dark: bool) {
+    if dark {
+        ctx.options_mut(|o| o.theme_preference = egui::ThemePreference::Dark);
+        ctx.set_theme(egui::Theme::Dark);
+        let mut visuals = egui::Visuals::dark();
+        visuals.panel_fill = egui::Color32::from_rgb(30, 32, 36);
+        visuals.window_fill = egui::Color32::from_rgb(36, 39, 44);
+        visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(52, 56, 64);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(52, 56, 64);
+        visuals.widgets.inactive.bg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(90, 96, 108));
+        visuals.widgets.inactive.fg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(235, 238, 242));
+        visuals.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(66, 80, 102);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(66, 80, 102);
+        visuals.widgets.hovered.bg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(110, 160, 230));
+        visuals.widgets.hovered.fg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::WHITE);
+        visuals.widgets.active.weak_bg_fill = egui::Color32::from_rgb(76, 98, 130);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(76, 98, 130);
+        ctx.set_visuals_of(egui::Theme::Dark, visuals.clone());
+        ctx.set_visuals(visuals);
+    } else {
+        ctx.options_mut(|o| o.theme_preference = egui::ThemePreference::Light);
+        ctx.set_theme(egui::Theme::Light);
+        let mut visuals = egui::Visuals::light();
+        visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(240, 242, 245);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(240, 242, 245);
+        visuals.widgets.inactive.bg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(160, 170, 180));
+        visuals.widgets.inactive.fg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(20, 20, 20));
+        visuals.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(220, 232, 248);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(220, 232, 248);
+        visuals.widgets.hovered.bg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(80, 130, 200));
+        visuals.widgets.hovered.fg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(10, 10, 10));
+        visuals.widgets.active.weak_bg_fill = egui::Color32::from_rgb(195, 215, 240);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(195, 215, 240);
+        visuals.widgets.active.fg_stroke =
+            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(10, 10, 10));
+        ctx.set_visuals_of(egui::Theme::Light, visuals.clone());
+        ctx.set_visuals(visuals);
+    }
+}
+
+fn draw_rainbow_progress(ui: &mut egui::Ui, progress: f32, dark_mode: bool) {
+    let p = progress.clamp(0.0, 1.0);
+    let desired_size = egui::vec2(ui.available_width(), 24.0);
+    let (rect, _) = ui.allocate_exact_size(desired_size, egui::Sense::hover());
+
+    let track_fill = if dark_mode {
+        egui::Color32::from_rgb(44, 48, 54)
+    } else {
+        egui::Color32::from_rgb(230, 233, 238)
+    };
+    let border_col = if dark_mode {
+        egui::Color32::from_rgb(90, 96, 108)
+    } else {
+        egui::Color32::from_rgb(170, 178, 188)
+    };
+
+    ui.painter().rect(
+        rect,
+        egui::Rounding::same(6.0),
+        track_fill,
+        egui::Stroke::new(1.0_f32, border_col),
+    );
+
+    if p > 0.002 {
+        let fill_w = (rect.width() - 2.0) * p;
+        let fill_rect = egui::Rect::from_min_size(
+            egui::pos2(rect.left() + 1.0, rect.top() + 1.0),
+            egui::vec2(fill_w.max(2.0), rect.height() - 2.0),
+        );
+        let mut mesh = egui::Mesh::default();
+        let segments = 24usize;
+        for i in 0..=segments {
+            let t_local = (i as f32) / (segments as f32);
+            let x = egui::lerp(fill_rect.left()..=fill_rect.right(), t_local);
+            let hue = (t_local * p) * 0.82; // Red -> Orange -> Yellow -> Green -> Cyan -> Blue -> Violet
+            let col = egui::ecolor::Hsva::new(hue, 0.82, 0.92, 1.0).into();
+            mesh.colored_vertex(egui::pos2(x, fill_rect.top()), col);
+            mesh.colored_vertex(egui::pos2(x, fill_rect.bottom()), col);
+            if i > 0 {
+                let base = ((i - 1) * 2) as u32;
+                mesh.add_triangle(base, base + 1, base + 2);
+                mesh.add_triangle(base + 1, base + 3, base + 2);
+            }
+        }
+        ui.painter().add(egui::Shape::mesh(mesh));
+    }
+
+    let pct_text = format!("{:.0}%", p * 100.0);
+    let text_col = if dark_mode {
+        egui::Color32::WHITE
+    } else {
+        egui::Color32::from_rgb(20, 20, 20)
+    };
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        pct_text,
+        egui::TextStyle::Body.resolve(ui.style()),
+        text_col,
+    );
 }
 
 fn apply_font_size(ctx: &egui::Context, base_size: f32) {
