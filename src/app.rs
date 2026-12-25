@@ -48,7 +48,29 @@ pub struct ConverterApp {
 impl ConverterApp {
     pub fn new(cc: &eframe::CreationContext<'_>, singleton: SingletonGuard) -> Self {
         setup_cjk_fonts(&cc.egui_ctx);
-        cc.egui_ctx.set_visuals(egui::Visuals::light());
+        cc.egui_ctx
+            .options_mut(|o| o.theme_preference = egui::ThemePreference::Light);
+        cc.egui_ctx.set_theme(egui::Theme::Light);
+
+        let mut visuals = egui::Visuals::light();
+        visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(240, 242, 245);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(240, 242, 245);
+        visuals.widgets.inactive.bg_stroke =
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(160, 170, 180));
+        visuals.widgets.inactive.fg_stroke =
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(20, 20, 20));
+        visuals.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(220, 232, 248);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(220, 232, 248);
+        visuals.widgets.hovered.bg_stroke =
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(80, 130, 200));
+        visuals.widgets.hovered.fg_stroke =
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(10, 10, 10));
+        visuals.widgets.active.weak_bg_fill = egui::Color32::from_rgb(195, 215, 240);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(195, 215, 240);
+        visuals.widgets.active.fg_stroke =
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(10, 10, 10));
+        cc.egui_ctx.set_visuals_of(egui::Theme::Light, visuals.clone());
+        cc.egui_ctx.set_visuals(visuals);
 
         let settings = AppSettings::load();
         apply_font_size(&cc.egui_ctx, settings.font_size);
@@ -759,8 +781,8 @@ fn apply_font_size(ctx: &egui::Context, base_size: f32) {
 
 fn setup_cjk_fonts(ctx: &egui::Context) {
     let candidates: &[&str] = &[
-        r"C:\Windows\Fonts\msjhbd.ttc",
         r"C:\Windows\Fonts\msjh.ttc",
+        r"C:\Windows\Fonts\msjhbd.ttc",
         r"C:\Windows\Fonts\mingliu.ttc",
         r"C:\Windows\Fonts\simsun.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
